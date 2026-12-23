@@ -49,28 +49,27 @@ static long pxa_ion_ioctl(struct ion_client *client, unsigned int cmd,
 		struct ion_pxa_cache_region region;
 		struct ion_buffer *buffer;
 		struct vm_area_struct *vma;
-		bool valid_handle;
 		phys_addr_t pstart, pend;
 		unsigned long start, end;
 
 		if (copy_from_user(&region, (void __user *)arg,
 				   sizeof(struct ion_pxa_cache_region)))
 			return -EFAULT;
-		valid_handle = ion_handle_validate(client, region.handle);
-		if (!valid_handle) {
+		buffer = ion_handle_get_buffer(client, region.handle);
+		if (!buffer) {
 			pr_err("%s:invalid handle 0x%x\n",
 				__func__, (unsigned int)region.handle);
 			return -EINVAL;
 		}
-		buffer = ion_handle_buffer(region.handle);
 		mutex_lock(&buffer->lock);
 		if (region.offset > buffer->size) {
 			mutex_unlock(&buffer->lock);
+			ion_buffer_put(buffer);
 			pr_err("%s: invalid offset exceeds buffer size\n",
 				__func__);
 			return -EINVAL;
 		}
-		if (region.offset + region.len > buffer->size)
+		if (region.len > buffer->size - region.offset)
 			region.len = buffer->size - region.offset;
 		/*
 		 * Limitation: There's only one vma in one process context.
@@ -80,6 +79,7 @@ static long pxa_ion_ioctl(struct ion_client *client, unsigned int cmd,
 		vma = pxa_ion_find_vma(buffer);
 		if (!vma) {
 			mutex_unlock(&buffer->lock);
+			ion_buffer_put(buffer);
 			pr_err("%s: Buffer doesn't map to virtual address\n",
 				__func__);
 			return -EINVAL;
@@ -93,6 +93,7 @@ static long pxa_ion_ioctl(struct ion_client *client, unsigned int cmd,
 		pend = pstart + region.len;
 		outer_flush_range(pstart, pend);
 		mutex_unlock(&buffer->lock);
+		ion_buffer_put(buffer);
 		break;
 	}
 	default:
