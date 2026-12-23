@@ -1834,9 +1834,8 @@ sbi_register_conf_dpc(bt_private * priv)
 		register_char_dev(char_dev, chardev_class, MODULE_NAME,
 				  mbt_dev->name);
 
-		/** chmod & chown for BT char device */
+		/** chown for BT char device; ueventd sets the mode */
 		mbtchar_chown(dev_file, AID_SYSTEM, AID_BLUETOOTH);
-		mbtchar_chmod(dev_file, 0666);
 
 		/** create proc device */
 		snprintf(priv->bt_dev.m_dev[BT_SEQ].name,
@@ -1893,9 +1892,6 @@ sbi_register_conf_dpc(bt_private * priv)
 		register_char_dev(char_dev, chardev_class,
 				  MODULE_NAME, fm_dev->name);
 
-		/** chmod for FM char device */
-		mbtchar_chmod(dev_file, 0666);
-
 		/** create proc device */
 		snprintf(priv->bt_dev.m_dev[FM_SEQ].name,
 			 sizeof(priv->bt_dev.m_dev[FM_SEQ].name), fm_dev->name);
@@ -1949,9 +1945,6 @@ sbi_register_conf_dpc(bt_private * priv)
 		register_char_dev(char_dev, chardev_class, MODULE_NAME,
 				  nfc_dev->name);
 
-		/** chmod for NFC char device */
-		mbtchar_chmod(dev_file, 0666);
-
 		/** create proc device */
 		snprintf(priv->bt_dev.m_dev[NFC_SEQ].name,
 			 sizeof(priv->bt_dev.m_dev[NFC_SEQ].name),
@@ -2001,9 +1994,6 @@ sbi_register_conf_dpc(bt_private * priv)
 		char_dev->m_dev = &(priv->bt_dev.m_dev[DEBUG_SEQ]);
 		register_char_dev(char_dev, chardev_class, MODULE_NAME,
 				  debug_dev->name);
-
-		/** chmod for debug char device */
-		mbtchar_chmod(dev_file, 0666);
 
 		/** create proc device */
 		snprintf(priv->bt_dev.m_dev[DEBUG_SEQ].name,

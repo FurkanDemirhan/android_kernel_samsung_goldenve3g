@@ -46,8 +46,6 @@ struct char_dev {
 	struct kobject kobj;
 };
 
-/** Changes permissions of the dev */
-int mbtchar_chmod(char *name, mode_t mode);
 
 /** Changes ownership of the dev */
 int mbtchar_chown(char *name, uid_t user, gid_t group);

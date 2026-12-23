@@ -61,63 +61,6 @@ chardev_put(struct char_dev *dev)
 }
 
 /**
- *	@brief Changes permissions of the dev
- *
- *	@param name	pointer to character
- *	@param mode		mode_t type data
- *	@return			0--success otherwise failure
- */
-int
-mbtchar_chmod(char *name, mode_t mode)
-{
-	struct path path;
-	struct inode *inode;
-	struct iattr newattrs;
-	int ret;
-	int retrycount = 0;
-
-	ENTER();
-	do {
-		os_sched_timeout(30);
-		ret = kern_path(name, LOOKUP_FOLLOW, &path);
-		if (++retrycount >= 10) {
-			PRINTM(ERROR,
-			       "mbtchar_chmod(): fail to get kern_path\n");
-			LEAVE();
-			return -EFAULT;
-		}
-	} while (ret);
-	inode = path.dentry->d_inode;
-
-	mutex_lock(&inode->i_mutex);
-	ret = mnt_want_write(path.mnt);
-	if (ret)
-		goto out_unlock;
-	newattrs.ia_mode = (mode & S_IALLUGO) | (inode->i_mode & ~S_IALLUGO);
-	newattrs.ia_valid = ATTR_MODE | ATTR_CTIME;
-	if (inode->i_op->setattr)
-		ret = inode->i_op->setattr(path.dentry, &newattrs);
-	else
-#if LINUX_VERSION_CODE >= KERNEL_VERSION(2, 6, 35)
-		ret = simple_setattr(path.dentry, &newattrs);
-#else
-		ret = inode_setattr(inode, &newattrs);
-#endif
-
-	mutex_unlock(&inode->i_mutex);
-	mnt_drop_write(path.mnt);
-
-	path_put(&path);
-	LEAVE();
-	return ret;
-out_unlock:
-	mutex_unlock(&inode->i_mutex);
-	mnt_drop_write(path.mnt);
-	path_put(&path);
-	return ret;
-}
-
-/**
  *	@brief Changes ownership of the dev
  *
  *	@param name	pointer to character
