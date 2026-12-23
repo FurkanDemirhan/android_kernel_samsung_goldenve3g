@@ -38,7 +38,8 @@
 #       define MRVL_VIDEO_MEMORY_USE_TYPE       gcdMEM_TYPE_PMEM
 #       define MRVL_PMEM_MINOR_FLAG             1
 #   endif
-#   if (LINUX_VERSION_CODE >= KERNEL_VERSION(3,4,39))
+/* this tree keeps the pre-3.4.39 Marvell ION API although its version is 3.4.113 */
+#   if 0
 #       define gcdMEM_TYPE_IONAF_3_4_39      1
 #   else
 #       define gcdMEM_TYPE_IONAF_3_4_39      0
