@@ -68,11 +68,9 @@ static void vibrator_on_off(int On)
 
 static void vibrator_off_worker(struct work_struct *work)
 {
-	printk("%s++\n",__func__);
 	vibrator_on_off(0);
 	if(wake_lock_active(&vib_wake_lock))
 		wake_unlock(&vib_wake_lock);
-	printk("%s--\n",__func__);
 }
 
 static void on_vibrate_timer_expired(unsigned long x)
@@ -83,8 +81,12 @@ static void on_vibrate_timer_expired(unsigned long x)
 static void vibrator_enable_set_timeout(struct timed_output_dev *sdev,
 	int timeout)
 {
-	printk(KERN_NOTICE "Vibrator: Set duration: %dms\n", timeout);
-	if(timeout == 0)
+	pr_debug("Vibrator: Set duration: %dms\n", timeout);
+	/* a pending timer or off-work must not cut the new pulse short */
+	del_timer_sync(&vibrate_timer);
+	cancel_work_sync(&vibrator_off_work);
+	/* negative would become an almost endless pulse */
+	if(timeout <= 0)
 	{
 		vibrator_on_off(0);
 		if(wake_lock_active(&vib_wake_lock))
@@ -92,7 +94,6 @@ static void vibrator_enable_set_timeout(struct timed_output_dev *sdev,
 	}
 	else
 	{
-		cancel_work_sync(&vibrator_off_work);
 		vibrator_on_off(1);
 		if(!wake_lock_active(&vib_wake_lock))
 			wake_lock(&vib_wake_lock);
@@ -103,9 +104,11 @@ static void vibrator_enable_set_timeout(struct timed_output_dev *sdev,
 
 static int vibrator_get_remaining_time(struct timed_output_dev *sdev)
 {
-	int retTime = jiffies_to_msecs(jiffies-vibrate_timer.expires);
-	printk(KERN_NOTICE "Vibrator: Current duration: %dms\n", retTime);
-	return retTime;
+	long left = vibrate_timer.expires - jiffies;
+
+	if (!timer_pending(&vibrate_timer) || left <= 0)
+		return 0;
+	return jiffies_to_msecs(left);
 }
 
 static int vibrator_probe(struct platform_device *pdev)
@@ -128,6 +131,12 @@ static int vibrator_probe(struct platform_device *pdev)
 	  pr_err("Vibrator: Request GPIO failed, gpio: %d\n", motor_en);
 	}
  #endif 
+	init_timer(&vibrate_timer);
+	vibrate_timer.function = on_vibrate_timer_expired;
+	vibrate_timer.data = (unsigned long)NULL;
+	INIT_WORK(&vibrator_off_work,
+		 vibrator_off_worker);
+	wake_lock_init(&vib_wake_lock, WAKE_LOCK_SUSPEND, "vib_present");
 	/* Setup timed_output obj */
 	vibrator_timed_dev.name = "vibrator";
 	vibrator_timed_dev.enable = vibrator_enable_set_timeout;
@@ -139,12 +148,6 @@ static int vibrator_probe(struct platform_device *pdev)
 		timed_output_dev_unregister(&vibrator_timed_dev);
 	}
 
-	init_timer(&vibrate_timer);
-	vibrate_timer.function = on_vibrate_timer_expired;
-	vibrate_timer.data = (unsigned long)NULL;
-	INIT_WORK(&vibrator_off_work,
-		 vibrator_off_worker);
-	wake_lock_init(&vib_wake_lock, WAKE_LOCK_SUSPEND, "vib_present");
 	return 0;
 }
 
