@@ -27,6 +27,9 @@
 #include <linux/types.h>
 
 struct ion_buffer *ion_handle_buffer(struct ion_handle *handle);
+struct ion_buffer *ion_handle_get_buffer(struct ion_client *client,
+					 struct ion_handle *handle);
+int ion_buffer_put(struct ion_buffer *buffer);
 
 /**
  * struct ion_buffer - metadata for a particular buffer

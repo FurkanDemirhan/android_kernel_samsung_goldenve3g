@@ -323,7 +323,8 @@ enum {
 	BINDER_LOOPER_STATE_EXITED      = 0x04,
 	BINDER_LOOPER_STATE_INVALID     = 0x08,
 	BINDER_LOOPER_STATE_WAITING     = 0x10,
-	BINDER_LOOPER_STATE_NEED_RETURN = 0x20
+	BINDER_LOOPER_STATE_NEED_RETURN = 0x20,
+	BINDER_LOOPER_STATE_POLL        = 0x40
 };
 
 struct binder_thread {
@@ -2660,6 +2661,15 @@ static int binder_free_thread(struct binder_proc *proc,
 		} else
 			BUG();
 	}
+	/*
+	 * An epoll set may still hold thread->wait: detach it with POLLFREE and
+	 * wait for a concurrent ep_remove_wait_queue() before freeing.
+	 */
+	if (thread->looper & BINDER_LOOPER_STATE_POLL) {
+		wake_up_poll(&thread->wait, POLLHUP | POLLFREE);
+		synchronize_rcu();
+	}
+
 	if (send_reply)
 		binder_send_failed_reply(send_reply, BR_DEAD_REPLY);
 	binder_release_work(&thread->todo);
@@ -2678,6 +2688,11 @@ static unsigned int binder_poll(struct file *filp,
 	binder_lock(__func__);
 
 	thread = binder_get_thread(proc);
+	if (thread == NULL) {
+		binder_unlock(__func__);
+		return POLLERR;
+	}
+	thread->looper |= BINDER_LOOPER_STATE_POLL;
 
 	wait_for_proc_work = thread->transaction_stack == NULL &&
 		list_empty(&thread->todo) && thread->return_error == BR_OK;

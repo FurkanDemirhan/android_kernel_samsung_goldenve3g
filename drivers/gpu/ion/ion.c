@@ -258,7 +258,7 @@ static void ion_buffer_get(struct ion_buffer *buffer)
 	kref_get(&buffer->ref);
 }
 
-static int ion_buffer_put(struct ion_buffer *buffer)
+int ion_buffer_put(struct ion_buffer *buffer)
 {
 	return kref_put(&buffer->ref, ion_buffer_destroy);
 }
@@ -492,8 +492,7 @@ void ion_free(struct ion_client *client, struct ion_handle *handle)
 {
 	bool valid_handle;
 
-	BUG_ON(client != handle->client);
-
+	/* do not dereference handle before it is validated under the lock */
 	mutex_lock(&client->lock);
 	valid_handle = ion_handle_validate(client, handle);
 
@@ -527,8 +526,8 @@ int ion_phys(struct ion_client *client, struct ion_handle *handle,
 		mutex_unlock(&client->lock);
 		return -ENODEV;
 	}
-	mutex_unlock(&client->lock);
 	ret = buffer->heap->ops->phys(buffer->heap, buffer, addr, len);
+	mutex_unlock(&client->lock);
 	return ret;
 }
 EXPORT_SYMBOL(ion_phys);
@@ -1020,23 +1019,36 @@ struct dma_buf_ops dma_buf_ops = {
 	.kunmap = ion_dma_buf_kunmap,
 };
 
+/*
+ * Look up a userspace handle and take a buffer reference under client->lock,
+ * so that a concurrent ION_IOC_FREE cannot free it. Drop with ion_buffer_put().
+ */
+struct ion_buffer *ion_handle_get_buffer(struct ion_client *client,
+					 struct ion_handle *handle)
+{
+	struct ion_buffer *buffer = NULL;
+
+	mutex_lock(&client->lock);
+	if (ion_handle_validate(client, handle)) {
+		buffer = handle->buffer;
+		ion_buffer_get(buffer);
+	}
+	mutex_unlock(&client->lock);
+	return buffer;
+}
+
 int ion_share_dma_buf(struct ion_client *client, struct ion_handle *handle)
 {
 	struct ion_buffer *buffer;
 	struct dma_buf *dmabuf;
-	bool valid_handle;
 	int fd;
 
-	mutex_lock(&client->lock);
-	valid_handle = ion_handle_validate(client, handle);
-	mutex_unlock(&client->lock);
-	if (!valid_handle) {
+	buffer = ion_handle_get_buffer(client, handle);
+	if (!buffer) {
 		WARN(1, "%s: invalid handle passed to share.\n", __func__);
 		return -EINVAL;
 	}
 
-	buffer = handle->buffer;
-	ion_buffer_get(buffer);
 	dmabuf = dma_buf_export(buffer, &dma_buf_ops, buffer->size, O_RDWR);
 	if (IS_ERR(dmabuf)) {
 		ion_buffer_put(buffer);
