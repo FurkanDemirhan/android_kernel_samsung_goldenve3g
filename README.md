@@ -8,9 +8,7 @@ commit `a74bf172`).
 
 ## Branches
 
-* `master`: Linux 3.4.113 plus the fixes below. **Known problem:** without commit `3014c440` (branch `wip-vibrator`) the video
-  engine cannot map its memory and every photo is an empty file.
-* `wip-vibrator`: `master`'s kernel source plus that uio fix and an unfinished vibrator change.
+* `master`: Linux 3.4.113 plus the fixes below.
 * The earlier 3.4.5 kernel of this repository (vermagic `3.4.5-2848715`, works with the stock modules) is commit `69446848`.
 
 ## What was changed and why
@@ -22,6 +20,8 @@ commit `a74bf172`).
   timerfd (CVE-2017-10661), ION handle races (CVE-2016-9120).
 * **Hardening:** the Bluetooth/FM driver no longer makes its device nodes world-writable; `physrw.ko` and `hwmap.ko`
   (raw physical memory access) are not built.
+* **Video engine:** `uio` accepts whole-page mappings of regions that start inside a page; without this every photo was an empty file.
+* **Vibrator driver:** remaining time, logging and re-arming corrected. It does not make the motor move on the test phone.
 * **`jbr_goldenve3g_defconfig`:** KSM, swap, zram, zsmalloc and Samsung's RTCC2 trigger (used by `jbr_memtune` in the main
   repository), `LOCALVERSION="-jbr1"`.
 
@@ -53,12 +53,11 @@ repository writes the KERNEL partition and the modules together from a running R
 
 ## Tested / not tested
 
-Tested on a GT-I8200Q: the JB-Reborn boot image labelled `3.4.113-jbr1`, **built with the two `wip-vibrator` commits included**;
-ROM self-test, Wi-Fi, Bluetooth on/off, photo and video recording. `master` without those two commits was not tested as a
-finished image.
+Tested on a GT-I8200Q: the JB-Reborn boot image labelled `3.4.113-jbr1`; ROM self-test, Wi-Fi, Bluetooth on/off, photo and video
+recording.
 
 **Not tested:** calls, SMS and mobile data (never tested with a SIM), USB host, GPS fix, compass direction. The vibrator motor
-does not move on the test phone, with or without the vibrator commit.
+does not move on the test phone.
 
 ## Warning
 
