@@ -25,6 +25,11 @@ commit `a74bf172`).
 * **`jbr_goldenve3g_defconfig`:** KSM, swap, zram, zsmalloc and Samsung's RTCC2 trigger (used by `jbr_memtune` in the main
   repository), `LOCALVERSION="-jbr1"`.
 
+* **Camera and video memory shared with apps:** of the 80 MB ION carveout only 24 MB stay reserved, 56 MB are lent to apps through
+  CMA (MemTotal 851 -> 907 MB). Large buffers are taken back in at most 0.34 s (1,200 of 1,200 with full memory). In use on the
+  test phone since 2026-12-25 only. Switch off with `ioncma=0` or `ioncma_fixed=80M` on the kernel command line, or with
+  `CONFIG_ION_CARVEOUT_CMA=n`.
+
 **Still open:** CVE-2016-3841, SACK panic (CVE-2019-11477), stack clash. ION and the GPU driver stay open to apps because graphics
 needs them. There is no seccomp, getrandom or memfd_create. This is an old kernel; do not treat it as secure.
 
