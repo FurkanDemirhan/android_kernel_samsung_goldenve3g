@@ -700,6 +700,19 @@ static void free_pcppages_bulk(struct zone *zone, int count,
 			/* must delete as __free_one_page list manipulates */
 			list_del(&page->lru);
 			mt = get_freepage_migratetype(page);
+#ifdef CONFIG_CMA
+			/*
+			 * jbr [AC219] (fixed upstream in 3.18): the block was
+			 * isolated after the page went to the pcp list. It
+			 * must not be handed out, nor counted as free.
+			 */
+			if (unlikely(get_pageblock_migratetype(page) ==
+							MIGRATE_ISOLATE)) {
+				mt = MIGRATE_ISOLATE;
+				set_freepage_migratetype(page, mt);
+				__mod_zone_page_state(zone, NR_FREE_PAGES, -1);
+			}
+#endif
 			/* MIGRATE_MOVABLE list may include MIGRATE_RESERVEs */
 			__free_one_page(page, zone, 0, mt);
 			trace_mm_page_pcpu_drain(page, 0, mt);

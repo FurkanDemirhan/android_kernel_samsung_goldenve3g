@@ -164,7 +164,7 @@ static int __init consistent_init(void)
 	unsigned long base = consistent_base;
 	unsigned long num_ptes = (CONSISTENT_END - base) >> PMD_SHIFT;
 
-	if (cma_available)
+	if (cma_dma_default)	/* jbr [AC219] */
 		return 0;
 
 	consistent_pte = kmalloc(num_ptes * sizeof(pte_t), GFP_KERNEL);
@@ -239,7 +239,7 @@ static int __init coherent_init(void)
 	struct page *page;
 	void *ptr;
 
-	if (cma_available)
+	if (cma_dma_default)
 		ptr = __alloc_from_contiguous(NULL, size, prot, &page);
 	else
 		ptr = __alloc_remap_buffer(NULL, size, GFP_KERNEL | GFP_DMA,
@@ -596,7 +596,7 @@ static void *__dma_alloc(struct device *dev, size_t size, dma_addr_t *handle,
 		addr = __alloc_simple_buffer(dev, size, gfp, &page);
 	else if (!(gfp & __GFP_WAIT))
 		addr = __alloc_from_pool(dev, size, &page, caller);
-	else if (!cma_available)
+	else if (!cma_dma_default)
 		addr = __alloc_remap_buffer(dev, size, gfp, prot, &page,
 			caller);
 	else
@@ -687,7 +687,7 @@ void dma_free_coherent(struct device *dev, size_t size, void *cpu_addr, dma_addr
 		__dma_free_buffer(page, size);
 	} else if (__free_from_pool(cpu_addr, size)) {
 			return;
-	} else if (!cma_available) {
+	} else if (!cma_dma_default) {
 		__dma_free_remap(cpu_addr, size);
 		__dma_free_buffer(page, size);
 	} else {

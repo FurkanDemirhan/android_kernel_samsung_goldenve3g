@@ -17,3 +17,18 @@ config ION_PXA
        default y
        help
          Choose this option to enable ION on PXA.
+
+config ION_CARVEOUT_CMA
+	bool "ION carveout heap: lend the idle part to apps (CMA)"
+	depends on ION=y && CMA
+	default y
+	help
+	  jbr [AC219]. A fixed part of the carveout stays reserved, the rest is
+	  a private CMA area that anonymous memory may use while no camera or
+	  video buffer needs it. Boot parameters: ioncma=0 gives the old fixed
+	  carveout, ioncma_fixed=<size> sets the fixed part.
+
+config ION_CARVEOUT_CMA_FIXED_MB
+	int "MiB of the carveout that stay reserved"
+	depends on ION_CARVEOUT_CMA
+	default 24

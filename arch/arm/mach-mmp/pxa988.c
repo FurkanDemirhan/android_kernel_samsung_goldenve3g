@@ -715,8 +715,9 @@ static void __init pxa988_reserve_pmmem(void)
 #ifdef CONFIG_ION
 static void __init pxa988_reserve_ion(void)
 {
-	BUG_ON(memblock_reserve(ion_data.heaps[0].base,
-		ion_data.heaps[0].size));
+	/* jbr [AC219] */
+	ion_carveout_reserve(&device_ion.dev, ion_data.heaps[0].base,
+		ion_data.heaps[0].size);
 
 	pr_info("ION carveout memory: 0x%08x@0x%08x\n",
 		(u32)ion_data.heaps[0].size, (u32)ion_data.heaps[0].base);

@@ -45,6 +45,8 @@ struct cma {
 struct cma *dma_contiguous_default_area;
 
 int cma_available;
+int cma_dma_default;		/* jbr [AC219] */
+static struct cma *cma_private;	/* jbr [AC219]: for /proc/cmainfo without a default area */
 
 #ifdef CONFIG_CMA_SIZE_MBYTES
 #define CMA_SIZE_MBYTES CONFIG_CMA_SIZE_MBYTES
@@ -213,6 +215,11 @@ static int cma_info_show(struct seq_file *s, void *unused)
 	int i, total = 0, order, order_max = 0;
 	struct page *pg;
 
+	if (!cma)
+		cma = cma_private;
+	if (!cma)
+		return 0;
+
 	seq_printf(s, "CMA Region: pfn(%lx:%lx) phy(%08x:%08x)\n",
 		cma->base_pfn, cma->base_pfn + cma->count - 1,
 		__pfn_to_phys(cma->base_pfn),
@@ -310,8 +317,19 @@ static int __init cma_init_reserved_areas(void)
 		struct cma *cma;
 		cma = cma_create_area(PFN_DOWN(r->start),
 				      r->size >> PAGE_SHIFT);
-		if (!IS_ERR(cma))
-			dev_set_cma_area(r->dev, cma);
+		if (IS_ERR(cma)) {
+			pr_err("area at %08lx not activated (%ld)\n",
+			       (unsigned long)r->start, PTR_ERR(cma));
+		} else if (r->dev) {
+			/*
+			 * jbr [AC219]: not dev_set_cma_area(), which would also
+			 * make the first private area the default one
+			 */
+			r->dev->cma_area = cma;
+			cma_private = cma;
+		} else {
+			dev_set_cma_area(NULL, cma);
+		}
 	}
 
 	proc_create("cmainfo", S_IRUGO, NULL, &cma_info_fops);
@@ -396,6 +414,8 @@ int __init dma_declare_contiguous(struct device *dev, unsigned long size,
 	dma_contiguous_early_fixup(base, size);
 
 	cma_available = 1;
+	if (!dev)
+		cma_dma_default = 1;
 	return 0;
 err:
 	pr_err("CMA: failed to reserve %ld MiB\n", size / SZ_1M);
@@ -487,11 +507,15 @@ struct page *dma_alloc_from_contiguous(struct device *dev, int count,
 		pr_debug("%s(): memory range at %p (%lx, %lx) is busy,"\
 			" retrying\n", __func__, pfn_to_page(pfn),
 			pfn, pfn + count);
-		/* try again with a bit different memory target */
-		start = pageno + mask + 1;
+		/*
+		 * jbr [AC219]: go on at the next isolation block; one-page
+		 * steps take seconds when one page of the range is pinned
+		 */
+		start = ALIGN(pageno + 1, pageblock_nr_pages);
 	}
 
-	if (!page)
+	/* jbr [AC219]: an owner of a private area logs its failures itself */
+	if (!page && !(dev && dev->cma_area))
 		cma_bitmap_show(dev);
 
 	mutex_unlock(&cma_mutex);

@@ -67,6 +67,8 @@ struct device;
 
 extern struct cma *dma_contiguous_default_area;
 extern int cma_available;
+/* jbr [AC219]: set only by a default area; dma_alloc_coherent looks at this */
+extern int cma_dma_default;
 
 void dma_contiguous_reserve(phys_addr_t addr_limit);
 int dma_declare_contiguous(struct device *dev, unsigned long size,
@@ -83,6 +85,7 @@ bool dma_release_from_contiguous(struct device *dev, struct page *pages,
 
 static inline void dma_contiguous_reserve(phys_addr_t limit) { }
 #define cma_available (0)
+#define cma_dma_default (0)
 
 static inline
 int dma_declare_contiguous(struct device *dev, unsigned long size,

@@ -111,6 +111,11 @@ struct ion_platform_data {
  */
 void ion_reserve(struct ion_platform_data *data);
 
+/* jbr [AC219]: reserve the carveout heap at boot, partly as CMA if configured */
+struct device;
+void ion_carveout_reserve(struct device *dev, unsigned long base,
+			  unsigned long size);
+
 /**
  * ion_client_create() -  allocate a client and returns it
  * @dev:	the global ion device

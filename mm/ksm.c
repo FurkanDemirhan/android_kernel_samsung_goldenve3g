@@ -870,6 +870,12 @@ static int try_to_merge_one_page(struct vm_area_struct *vma,
 	BUG_ON(PageTransCompound(page));
 	if (!PageAnon(page))
 		goto out;
+	/*
+	 * jbr [AC219]: 3.4 cannot migrate KSM pages, so a page in a CMA area
+	 * never becomes one (it may still be merged into one, and freed)
+	 */
+	if (!kpage && is_migrate_cma(get_pageblock_migratetype(page)))
+		goto out;
 
 	/*
 	 * We need the page lock to read a stable PageSwapCache in
